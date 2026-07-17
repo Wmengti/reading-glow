@@ -1,0 +1,6 @@
+# Generated locally for each Mac. Never commit an app bundle, build cache, or
+# a person's local signing material to the source repository.
+build/
+dist/
+.build/
+.DS_Store
