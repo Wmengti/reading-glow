@@ -19,9 +19,9 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
 
         var hwnd = WindowNative.GetWindowHandle(this);
-        var windowId = Win32Interop.GetWindowIdFromWindow(hwnd);
+        var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
         _appWindow = AppWindow.GetFromWindowId(windowId);
-        _appWindow.Resize(new Windows.Graphics.SizeInt32(520, 500));
+        _appWindow.Resize(new global::Windows.Graphics.SizeInt32(520, 500));
 
         _translationService = new OfflineTranslationService();
         _selectionWatcher = new SelectionWatcher(
@@ -160,13 +160,13 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var display = DisplayArea.GetFromPoint(new Windows.Graphics.PointInt32(point.X, point.Y), DisplayAreaFallback.Nearest);
+        var display = DisplayArea.GetFromPoint(new global::Windows.Graphics.PointInt32(point.X, point.Y), DisplayAreaFallback.Nearest);
         var work = display.WorkArea;
         var width = 520;
         var height = 500;
         var x = Math.Clamp(point.X + 18, work.X + 12, work.X + work.Width - width - 12);
         var y = Math.Clamp(point.Y - height - 18, work.Y + 12, work.Y + work.Height - height - 12);
-        _appWindow.Move(new Windows.Graphics.PointInt32(x, y));
+        _appWindow.Move(new global::Windows.Graphics.PointInt32(x, y));
         _appWindow.Show();
         Activate();
     }
@@ -174,7 +174,6 @@ public sealed partial class MainWindow : Window
     private void MainWindow_Closed(object sender, WindowEventArgs args)
     {
         _selectionWatcher.Dispose();
-        _translationService.Dispose();
     }
 
     [DllImport("user32.dll")]

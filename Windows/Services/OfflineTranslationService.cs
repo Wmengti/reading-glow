@@ -10,12 +10,11 @@ public enum TranslationAvailability
     Unavailable,
 }
 
-public sealed class OfflineTranslationService : IDisposable
+public sealed class OfflineTranslationService
 {
     private readonly string _engineRoot;
     private readonly string _scriptPath;
     private readonly PythonCommand? _python;
-    private bool _disposed;
 
     public OfflineTranslationService()
     {
@@ -145,11 +144,6 @@ public sealed class OfflineTranslationService : IDisposable
         }
 
         return null;
-    }
-
-    public void Dispose()
-    {
-        _disposed = true;
     }
 
     private sealed record PythonCommand(string FileName, IReadOnlyList<string> PrefixArguments);
