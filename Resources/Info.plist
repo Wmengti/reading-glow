@@ -25,6 +25,6 @@
     <key>LSUIElement</key>
     <true/>
     <key>NSAccessibilityUsageDescription</key>
-    <string>Reading Glow 需要辅助功能权限，才能复制你已经选中的文字并翻译。它不会记录键盘输入。</string>
+    <string>Reading Glow 需要辅助功能权限，才能读取你已经选中的文字并翻译。它不会记录键盘输入。</string>
 </dict>
 </plist>

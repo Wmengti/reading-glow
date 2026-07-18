@@ -25,6 +25,8 @@ def emit(ok: bool, **values: object) -> None:
 
 
 def venv_python(root: Path) -> Path:
+    if os.name == "nt":
+        return root / "venv" / "Scripts" / "python.exe"
     return root / "venv" / "bin" / "python"
 
 

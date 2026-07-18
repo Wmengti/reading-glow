@@ -1,0 +1,86 @@
+name: Windows build and smoke test
+
+on:
+  push:
+    paths:
+      - "Windows/**"
+      - "Resources/offline_translate.py"
+      - ".github/workflows/windows-build.yml"
+  pull_request:
+    paths:
+      - "Windows/**"
+      - "Resources/offline_translate.py"
+      - ".github/workflows/windows-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Check Windows offline-engine compatibility
+        shell: pwsh
+        run: |
+          $engineRoot = Join-Path $env:RUNNER_TEMP "ReadingGlowEngineSmoke"
+          $result = python Resources/offline_translate.py --root $engineRoot status
+          Write-Host $result
+          if ($result -notmatch '"ok": true') {
+            throw "offline_translate.py did not return a valid Windows status"
+          }
+
+      - name: Restore Windows project
+        run: dotnet restore Windows/ReadingGlow.Windows.csproj -r win-x64
+
+      - name: Publish self-contained Windows app
+        run: dotnet publish Windows/ReadingGlow.Windows.csproj -c Release -r win-x64 --self-contained true -o Windows/publish --no-restore
+
+      - name: Verify executable and launch window
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:GITHUB_WORKSPACE "Windows\publish\ReadingGlow.Windows.exe"
+          if (-not (Test-Path $exe)) {
+            throw "Windows publish did not produce ReadingGlow.Windows.exe"
+          }
+
+          $process = Start-Process -FilePath $exe -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(15)
+            do {
+              Start-Sleep -Milliseconds 500
+              $process.Refresh()
+              if ($process.HasExited) {
+                throw "Reading Glow exited during startup with code $($process.ExitCode)"
+              }
+            } while ($process.MainWindowHandle -eq 0 -and (Get-Date) -lt $deadline)
+
+            if ($process.MainWindowHandle -eq 0) {
+              throw "Reading Glow started but did not create a top-level window"
+            }
+
+            Write-Host "Reading Glow window handle: $($process.MainWindowHandle)"
+          }
+          finally {
+            if (-not $process.HasExited) {
+              Stop-Process -Id $process.Id -Force
+            }
+          }
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: reading-glow-windows-x64
+          path: Windows/publish/
+          if-no-files-found: error
+          retention-days: 7

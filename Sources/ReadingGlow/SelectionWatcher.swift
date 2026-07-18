@@ -2,7 +2,8 @@ import AppKit
 
 /// Polls the public global mouse-button state to detect a drag without asking
 /// for the separate Input Monitoring permission. Once the left button is
-/// released, it reads the selection through the proven copy-and-restore path.
+/// released, it reads the current selection and starts translation. The
+/// selection path is independent from the ⌥⌘T fallback hot key.
 @MainActor
 final class SelectionWatcher {
     var onSelectedText: ((String) -> Void)?
@@ -60,7 +61,7 @@ final class SelectionWatcher {
     private func readSelectionAfterMouseSettles() {
         pendingRead?.cancel()
         let read = DispatchWorkItem { [weak self] in
-            SelectionReader.readSelection { text in
+            SelectionReader.readSelectionAfterDrag { text in
                 guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                     return
                 }

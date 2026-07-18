@@ -44,7 +44,7 @@ final class TranslationController: ObservableObject {
         guard accessibilityIsTrusted() else {
             state = .needsAccessibilityPermission
             sourceText = "需要允许 Reading Glow 读取你已选中的文字"
-            translatedText = "系统设置打开后，请在“辅助功能”中开启 Reading Glow，再回到文章划词并按 ⌥⌘T。"
+            translatedText = "系统设置打开后，请在“辅助功能”中开启 Reading Glow，再回到文章重新划选。"
             presentPanel()
             return
         }
@@ -54,7 +54,7 @@ final class TranslationController: ObservableObject {
             guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 self.state = .failed("没有读到选中的文字")
                 self.sourceText = "先在文章里划选一个英文单词、句子或段落。"
-                self.translatedText = "再按 ⌥⌘T 试一次。"
+                self.translatedText = "请重新划选；如果仍未读到，可按 ⌥⌘T 备用读取。"
                 self.presentPanel()
                 return
             }
@@ -97,12 +97,6 @@ final class TranslationController: ObservableObject {
     func showLastResult() {
         guard !sourceText.isEmpty else { return }
         presentPanel()
-    }
-
-    func copyTranslation() {
-        guard state == .translated, !translatedText.isEmpty else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(translatedText, forType: .string)
     }
 
     func dismissPanel() {
@@ -214,7 +208,73 @@ final class TranslationController: ObservableObject {
 }
 
 enum SelectionReader {
+    /// Reads the selection created by a mouse drag. Accessibility is preferred
+    /// so the normal path never depends on a user pressing a copy shortcut.
+    /// Some embedded browser surfaces do not expose AXSelectedText, so the
+    /// compatibility path briefly reads the selection through the pasteboard
+    /// and restores the user's original clipboard immediately.
+    static func readSelectionAfterDrag(completion: @escaping (String?) -> Void) {
+        readAccessibilitySelection { text in
+            if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                completion(text)
+                return
+            }
+
+            readSelectionThroughClipboard(completion: completion)
+        }
+    }
+
+    /// Used by the optional ⌥⌘T fallback path.
     static func readSelection(completion: @escaping (String?) -> Void) {
+        readAccessibilitySelection { text in
+            if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                completion(text)
+                return
+            }
+
+            readSelectionThroughClipboard(completion: completion)
+        }
+    }
+
+    private static func readAccessibilitySelection(completion: @escaping (String?) -> Void) {
+        DispatchQueue.main.async {
+            let systemWide = AXUIElementCreateSystemWide()
+            var focusedElement: CFTypeRef?
+            let focusedResult = AXUIElementCopyAttributeValue(
+                systemWide,
+                kAXFocusedUIElementAttribute as CFString,
+                &focusedElement
+            )
+
+            guard focusedResult == .success,
+                  let focusedElement,
+                  CFGetTypeID(focusedElement) == AXUIElementGetTypeID()
+            else {
+                completion(nil)
+                return
+            }
+
+            let element = unsafeBitCast(focusedElement, to: AXUIElement.self)
+            var selectedValue: CFTypeRef?
+            let selectedResult = AXUIElementCopyAttributeValue(
+                element,
+                kAXSelectedTextAttribute as CFString,
+                &selectedValue
+            )
+
+            guard selectedResult == .success,
+                  let selectedValue,
+                  let selectedText = selectedValue as? String
+            else {
+                completion(nil)
+                return
+            }
+
+            completion(selectedText)
+        }
+    }
+
+    private static func readSelectionThroughClipboard(completion: @escaping (String?) -> Void) {
         let pasteboard = NSPasteboard.general
         let snapshot = ClipboardSnapshot(pasteboard: pasteboard)
         let previousChangeCount = pasteboard.changeCount
@@ -222,16 +282,16 @@ enum SelectionReader {
         sendCopyShortcut()
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-            let copiedText: String?
+            let selectedText: String?
             if pasteboard.changeCount != previousChangeCount {
-                copiedText = pasteboard.string(forType: .string)
+                selectedText = pasteboard.string(forType: .string)
             } else {
-                copiedText = nil
+                selectedText = nil
             }
 
-            // Looking up a word should not quietly replace the user's clipboard.
+            // Automatic selection lookup must not leave the user's clipboard changed.
             snapshot.restore(to: pasteboard)
-            completion(copiedText)
+            completion(selectedText)
         }
     }
 

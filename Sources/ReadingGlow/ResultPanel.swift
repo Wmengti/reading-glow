@@ -117,14 +117,6 @@ private struct ResultCard: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button {
-                        controller.copyTranslation()
-                    } label: {
-                        Label("复制中文", systemImage: "doc.on.doc")
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                    .disabled(controller.state != .translated)
                 }
             }
         }
@@ -201,7 +193,6 @@ private struct GlassTextSection: View {
 
             ScrollView {
                 Text(text)
-                    .textSelection(.enabled)
                     .font(.system(.body, design: .rounded))
                     .fontWeight(emphasizesText ? .medium : .regular)
                     .lineSpacing(2)
