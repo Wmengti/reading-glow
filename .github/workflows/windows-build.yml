@@ -1,4 +1,4 @@
-name: Windows build and smoke test
+name: Windows build validation
 
 on:
   push:
@@ -46,40 +46,23 @@ jobs:
       - name: Publish self-contained Windows app
         run: dotnet publish Windows/ReadingGlow.Windows.csproj -c Release -r win-x64 --self-contained true -o Windows/publish --no-restore
 
-      - name: Verify executable and launch window
+      - name: Verify Windows bundle
         shell: pwsh
         run: |
           $exe = Join-Path $env:GITHUB_WORKSPACE "Windows\publish\ReadingGlow.Windows.exe"
-          $marker = Join-Path $env:RUNNER_TEMP "reading-glow-window-ready.txt"
+          $engine = Join-Path $env:GITHUB_WORKSPACE "Windows\publish\Resources\offline_translate.py"
           if (-not (Test-Path $exe)) {
             throw "Windows publish did not produce ReadingGlow.Windows.exe"
           }
-
-          $env:READING_GLOW_SMOKE_MARKER = $marker
-          $env:READING_GLOW_SKIP_MOUSE_HOOK = "1"
-          $process = Start-Process -FilePath $exe -PassThru
-          try {
-            $deadline = (Get-Date).AddSeconds(15)
-            do {
-              Start-Sleep -Milliseconds 500
-              $process.Refresh()
-              if ($process.HasExited) {
-                throw "Reading Glow exited during startup with code $($process.ExitCode)"
-              }
-            } while (-not (Test-Path $marker) -and (Get-Date) -lt $deadline)
-
-            if (-not (Test-Path $marker)) {
-              throw "Reading Glow did not finish constructing and activating its main window"
-            }
-
-            Write-Host (Get-Content $marker)
-            Write-Host "Reading Glow remained alive after WinUI window initialization."
+          if (-not (Test-Path $engine)) {
+            throw "Windows publish did not include the offline translation engine"
           }
-          finally {
-            if (-not $process.HasExited) {
-              Stop-Process -Id $process.Id -Force
-            }
+          if ((Get-Item $exe).Length -lt 100KB) {
+            throw "ReadingGlow.Windows.exe is unexpectedly small"
           }
+
+          Get-FileHash $exe -Algorithm SHA256
+          Write-Host "Windows executable and offline translation engine are present."
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4

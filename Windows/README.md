@@ -21,9 +21,9 @@ Reading Glow 的 Windows 版本：在网页或其他支持 Windows UI Automation
 - .NET 8 SDK。
 - Python 3。首次下载离线引擎时需要网络访问 PyPI 与 Argos 上游模型源。
 
-当前开发机是 macOS，无法在本机完成 WinUI 编译和窗口启动验证；请在 Windows 上运行下面的命令。
+当前开发机是 macOS，无法在本机完成真实的窗口、鼠标划选与浏览器兼容性验证；请在 Windows 上运行下面的命令完成最终体验测试。
 
-仓库还包含 `.github/workflows/windows-build.yml`：推送 Windows 代码后，GitHub Actions 会使用 Windows 云端运行器检查离线脚本、编译发布应用，并启动 `.exe` 验证顶层窗口是否创建成功。工作流成功后可在该次运行的 Artifacts 中下载 `reading-glow-windows-x64`。
+仓库还包含 `.github/workflows/windows-build.yml`：推送 Windows 代码后，GitHub Actions 会使用 Windows 云端运行器检查离线脚本、编译发布应用，并核对 `.exe` 与离线引擎是否完整。工作流成功后可在该次运行的 Artifacts 中下载 `reading-glow-windows-x64`。GitHub 托管运行器没有可靠的交互式桌面，因此自动构建不能代替一台真实 Windows 电脑上的窗口和划选测试。
 
 ## 本地构建
 
