@@ -50,10 +50,13 @@ jobs:
         shell: pwsh
         run: |
           $exe = Join-Path $env:GITHUB_WORKSPACE "Windows\publish\ReadingGlow.Windows.exe"
+          $marker = Join-Path $env:RUNNER_TEMP "reading-glow-window-ready.txt"
           if (-not (Test-Path $exe)) {
             throw "Windows publish did not produce ReadingGlow.Windows.exe"
           }
 
+          $env:READING_GLOW_SMOKE_MARKER = $marker
+          $env:READING_GLOW_SKIP_MOUSE_HOOK = "1"
           $process = Start-Process -FilePath $exe -PassThru
           try {
             $deadline = (Get-Date).AddSeconds(15)
@@ -63,13 +66,14 @@ jobs:
               if ($process.HasExited) {
                 throw "Reading Glow exited during startup with code $($process.ExitCode)"
               }
-            } while ($process.MainWindowHandle -eq 0 -and (Get-Date) -lt $deadline)
+            } while (-not (Test-Path $marker) -and (Get-Date) -lt $deadline)
 
-            if ($process.MainWindowHandle -eq 0) {
-              throw "Reading Glow started but did not create a top-level window"
+            if (-not (Test-Path $marker)) {
+              throw "Reading Glow did not finish constructing and activating its main window"
             }
 
-            Write-Host "Reading Glow window handle: $($process.MainWindowHandle)"
+            Write-Host (Get-Content $marker)
+            Write-Host "Reading Glow remained alive after WinUI window initialization."
           }
           finally {
             if (-not $process.HasExited) {

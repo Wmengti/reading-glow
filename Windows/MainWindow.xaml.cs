@@ -28,7 +28,26 @@ public sealed partial class MainWindow : Window
             DispatcherQueue.GetForCurrentThread()
             ?? throw new InvalidOperationException("无法取得 WinUI UI 线程队列"));
         _selectionWatcher.SelectionCaptured += SelectionWatcher_SelectionCaptured;
-        _selectionWatcher.Start();
+        if (!string.Equals(
+                Environment.GetEnvironmentVariable("READING_GLOW_SKIP_MOUSE_HOOK"),
+                "1",
+                StringComparison.Ordinal))
+        {
+            try
+            {
+                _selectionWatcher.Start();
+            }
+            catch (Exception error)
+            {
+                // A security tool or a non-interactive Windows session may
+                // reject a global mouse hook. Keep the app usable and explain
+                // the problem instead of terminating during startup.
+                StateTitle.Text = "鼠标监听暂不可用";
+                StateSubtitle.Text = "Reading Glow 已打开";
+                MessageText.Text = error.Message;
+                SourceText.Text = "你仍然可以点击“重新读取选区”进行测试。";
+            }
+        }
 
         Closed += MainWindow_Closed;
         Activated += MainWindow_Activated;
